@@ -1,8 +1,7 @@
 """Generates every animated SVG in assets/ for the GitHub profile README.
 
 Run:  python scripts/build.py
-Each asset is written twice (-dark / -light) so the README can swap them
-with <picture> + prefers-color-scheme, which follows the viewer's GitHub theme.
+Everything renders in the dark theme regardless of the viewer's GitHub theme.
 No JavaScript, no external fonts: GitHub serves these through its image proxy,
 so animation is CSS keyframes + SMIL only.
 """
@@ -558,19 +557,74 @@ def footer(t):
     return svg(W, H, body, css, "Ledger balanced. Thanks for stopping by.")
 
 
+# --------------------------------------------------------------------------- about + research
+def about(t):
+    W, H = 1200, 210
+    bg, border = frame(t, W, H)
+    lines = [
+        ("I build software that knows its limits. My fraud engine ", "abstains", " when the evidence is thin,"),
+        ("my payment switch ", "fails over", " without charging anyone twice, and my legal RAG engine"),
+        ("", "cites a source", " for every answer. B.Tech CSE at Bennett University (CGPA 8.75, class of 2028),"),
+        ("former Chairperson of the IEEE Student Branch, open to ", "SWE roles & internships for 2027", "."),
+    ]
+    css = base_css(t) + "".join(f".l{i}{{animation:rise .7s {.15 + i * .12:.2f}s both}}" for i in range(4))
+    rows = "".join(
+        f'<text class="s ink2 l{i}" x="56" y="{82 + i * 30}" font-size="19">{e(a)}<tspan class="ink" font-weight="700">{e(b)}</tspan>{e(c)}</text>'
+        for i, (a, b, c) in enumerate(lines)
+    )
+    body = (
+        f'{bg}<g clip-path="url(#fr)">{grid(t, W, H, 40, .6)}'
+        f'<text x="56" y="44" class="m" font-size="14"><tspan class="acc" font-weight="700">$</tspan><tspan class="mute"> whoami</tspan>'
+        f'<tspan class="acc blink"> ▍</tspan></text>{rows}</g>{border}'
+    )
+    return svg(W, H, body, css, " ".join(a + b + c for a, b, c in lines))
+
+
+RESEARCH = [
+    ("Knowing When Not to Decide", "A staged, uncertainty-aware framework for fraud decisioning", "FIRST AUTHOR", "IEEE Access · under review", "warn"),
+    ("From Signals to Skeletons", "Pose-estimation-based gait analysis for neurodegenerative diseases", "CO-AUTHOR", "IEEE InterSys 2026 · published", "ok"),
+    ("Simply Universe", "Published book", "AUTHOR", "Pothi Publications", "ok"),
+    ("IEEE Student Branch, Bennett University", "100+ members · ₹1.48L+ sponsorship · Global AI Summit 2.0 (3,000+)", "CHAIRPERSON", "Sep 2025 – Aug 2026", "cy"),
+]
+
+
+def research(t):
+    W, rowH = 1200, 78
+    H = 24 + len(RESEARCH) * rowH + 10
+    bg, border = frame(t, W, H)
+    css = base_css(t) + "".join(f".q{i}{{animation:rise .7s {.1 + i * .12:.2f}s both}}" for i in range(len(RESEARCH)))
+    rows = []
+    for i, (title, sub, role, venue, col) in enumerate(RESEARCH):
+        y = 24 + i * rowH
+        c = t[col]
+        rows.append(
+            f'<g class="q{i}">'
+            + (f'<line x1="40" x2="{W - 40}" y1="{y}" y2="{y}" stroke="{t["line"]}"/>' if i else "")
+            + f'<text x="40" y="{y + 34}" class="m dim" font-size="13">0{i + 1}</text>'
+            f'<text x="84" y="{y + 34}" class="s ink" font-size="21" font-weight="700" letter-spacing="-.4">{e(title)}</text>'
+            f'<text x="84" y="{y + 58}" class="s mute" font-size="15">{e(sub)}</text>'
+            f'<text x="{W - 40}" y="{y + 34}" class="m" fill="{c}" font-size="12" font-weight="700" letter-spacing="1.5" text-anchor="end">{e(role)}</text>'
+            f'<text x="{W - 40}" y="{y + 58}" class="m ink2" font-size="13" text-anchor="end">{e(venue)}</text></g>'
+        )
+    body = f'{bg}<g clip-path="url(#fr)">{grid(t, W, H, 40, .5)}{"".join(rows)}</g>{border}'
+    return svg(W, H, body, css, "Research: " + "; ".join(r[0] + " (" + r[3] + ")" for r in RESEARCH))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     files = {}
-    for mode, t in THEMES.items():
-        files[f"hero-{mode}.svg"] = hero(t, "Devansh Kumar")
-        files[f"stats-{mode}.svg"] = stats(t)
-        files[f"h-work-{mode}.svg"] = header(t, "01", "Systems I've shipped", "click a card for the repo")
-        files[f"h-research-{mode}.svg"] = header(t, "02", "Research", "papers, a book, a branch")
-        files[f"h-stack-{mode}.svg"] = header(t, "03", "Toolbox", "what I reach for")
-        files[f"h-activity-{mode}.svg"] = header(t, "04", "Activity", "commits, eaten by a snake")
-        files[f"footer-{mode}.svg"] = footer(t)
-        for p in PROJECTS:
-            files[f"card-{p[5]}-{mode}.svg"] = card(t, p)
+    t = THEMES["dark"]  # the profile is dark-only by choice
+    files["hero.svg"] = hero(t, "Devansh Kumar")
+    files["stats.svg"] = stats(t)
+    files["about.svg"] = about(t)
+    files["research.svg"] = research(t)
+    files["h-work.svg"] = header(t, "01", "Systems I've shipped", "click a card for the repo")
+    files["h-research.svg"] = header(t, "02", "Research", "papers, a book, a branch")
+    files["h-stack.svg"] = header(t, "03", "Toolbox", "what I reach for")
+    files["h-activity.svg"] = header(t, "04", "Activity", "a year of commits, then a snake eats them")
+    files["footer.svg"] = footer(t)
+    for p in PROJECTS:
+        files[f"card-{p[5]}.svg"] = card(t, p)
     for fn, content in files.items():
         with open(os.path.join(OUT, fn), "w", encoding="utf-8", newline="\n") as f:
             f.write(content)
